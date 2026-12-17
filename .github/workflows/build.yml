@@ -80,7 +80,26 @@ jobs:
 
       - name: Build mod
         working-directory: ${{ steps.locate.outputs.root }}
-        run: gradle build --stacktrace --no-daemon
+        shell: bash
+        run: |
+          set +e
+          gradle build --console=plain --no-daemon 2>&1 | tee build.log
+          code=${PIPESTATUS[0]}
+          {
+            echo '### Build errors (if any)'
+            echo '```'
+            grep -nE "error:|What went wrong|FAILED|Could not" -A3 build.log | head -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ steps.locate.outputs.root }}/build.log
+          if-no-files-found: ignore
 
       - name: List build output
         shell: bash
